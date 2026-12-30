@@ -13,7 +13,7 @@ body:
     attributes:
       label: Tabridge のバージョン
       description: 設定画面（歯車のボタン）の「情報」に表示されます。
-      placeholder: "例: 0.50.533"
+      placeholder: "例: 1.00.548"
     validations:
       required: true
   - type: input

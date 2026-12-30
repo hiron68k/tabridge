@@ -25,7 +25,7 @@
     メジャー/マイナー（VersionPrefix）は手動で書き換える。
   -->
   <PropertyGroup>
-    <VersionPrefix>0.51</VersionPrefix>
+    <VersionPrefix>1.00</VersionPrefix>
     <Company>hironsoft</Company>
     <Copyright>© 2026 hironsoft</Copyright>
     <BuildNumberFile>$(MSBuildProjectDirectory)\build-number.txt</BuildNumberFile>
