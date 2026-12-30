@@ -1,0 +1,526 @@
+<Window
+    x:Class="Tabridge.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Tabridge"
+    Title="Tabridge">
+
+    <!--
+      レイアウト（上から）
+        0: フォルダタブバー（タイトルバー兼用）
+        1: ナビゲーション（戻る/進む/上へ/アドレス/検索）
+        2: 本体（フォルダツリー | ファイル一覧 | プレビュー）
+        3: 作業グループタブバー（ステータスバーの上）
+        4: ステータスバー
+    -->
+    <Grid x:Name="Root" Background="{ThemeResource AppBackgroundBrush}">
+        <!-- 選択中のタブ（フォルダタブ・作業グループタブ共通）の背景: 既定だと薄すぎるので、一覧の選択行と同じ濃さ（背景 #202020 上の白16%＝#444444）にする -->
+        <Grid.Resources>
+            <ResourceDictionary>
+                <local:AppFont x:Key="AppFont" />
+                <local:ViewerMetrics x:Key="ViewerMetrics" />
+                <ResourceDictionary.ThemeDictionaries>
+                    <ResourceDictionary x:Key="Default">
+                        <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="#444444" />
+                    </ResourceDictionary>
+                    <ResourceDictionary x:Key="Light">
+                        <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="#D0D0D0" />
+                    </ResourceDictionary>
+                </ResourceDictionary.ThemeDictionaries>
+            </ResourceDictionary>
+        </Grid.Resources>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 0: フォルダタブ -->
+        <TabView x:Name="FolderTabs" Grid.Row="0"
+                 IsAddTabButtonVisible="True" CanReorderTabs="True" CanDragTabs="True"
+                 AddTabButtonClick="FolderTabs_AddTabButtonClick"
+                 AllowDrop="True" TabStripDragOver="FolderTabs_DragOver" TabStripDrop="FolderTabs_Drop"
+                 TabCloseRequested="FolderTabs_TabCloseRequested"
+                 SelectionChanged="FolderTabs_SelectionChanged">
+            <!-- タブの右側の空き（ウィンドウを掴んで動かす領域。右端は最小化/最大化/閉じるボタンの分） -->
+            <TabView.TabStripHeader>
+                <Grid x:Name="TitleDragLeft" Background="Transparent" MinWidth="24">
+                    <!-- いま開いている作業グループの名前（ウィンドウを掴める領域を兼ねる） -->
+                    <!-- 中央より3px下げる（上のマージン6px ＝ 中央が3px下がる） -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,6,8,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <FontIcon x:Name="GroupTitleIcon" FontFamily="Segoe Fluent Icons" Glyph="&#xE8F1;" VerticalAlignment="Center"
+                                  FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" />
+                        <TextBlock x:Name="GroupTitle" VerticalAlignment="Center" MaxWidth="220"
+                                   TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                   FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" />
+                    </StackPanel>
+                </Grid>
+            </TabView.TabStripHeader>
+            <TabView.TabStripFooter>
+                <Grid x:Name="TitleDragRegion" Background="Transparent" MinWidth="162" />
+            </TabView.TabStripFooter>
+        </TabView>
+
+        <!-- 1: ナビゲーションバー -->
+        <Grid Grid.Row="1" Padding="8,4" ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="260" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="BackButton" Click="BackButton_Click" Grid.Column="0" Content="&#xE72B;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="戻る" />
+            <Button x:Name="ForwardButton" Click="ForwardButton_Click" Grid.Column="1" Content="&#xE72A;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="進む" />
+            <Button x:Name="UpButton" Click="UpButton_Click" Grid.Column="2" Content="&#xE74A;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="上へ" />
+            <Button x:Name="RefreshButton" Click="RefreshButton_Click" Grid.Column="3" Content="&#xE72C;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="最新の情報に更新（F5）" />
+            <!-- アドレス欄: 普段はパンくず（Breadcrumb）。空きをクリック／Ctrl+L／F4 でテキスト入力（AddressBox）に切り替わる -->
+            <Border x:Name="Breadcrumb" Grid.Column="4" Background="{ThemeResource TextControlBackground}"
+                    BorderBrush="{ThemeResource TextControlBorderBrush}" BorderThickness="1" CornerRadius="4"
+                    MinHeight="32" Tapped="Breadcrumb_Tapped">
+                <ScrollViewer x:Name="BreadcrumbScroller" HorizontalScrollBarVisibility="Hidden" HorizontalScrollMode="Enabled"
+                              VerticalScrollBarVisibility="Disabled" VerticalScrollMode="Disabled" VerticalAlignment="Center">
+                    <StackPanel x:Name="BreadcrumbPanel" Orientation="Horizontal" Padding="2,0" />
+                </ScrollViewer>
+            </Border>
+            <TextBox x:Name="AddressBox" Grid.Column="4" PlaceholderText="パス" Visibility="Collapsed"
+                     KeyDown="AddressBox_KeyDown" LostFocus="AddressBox_LostFocus" />
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="5" PlaceholderText="検索" QueryIcon="Find"
+                            TextChanged="SearchBox_TextChanged" QuerySubmitted="SearchBox_QuerySubmitted" PreviewKeyDown="SearchBox_KeyDown" /> <!-- Esc は中の TextBox が先に処理するので Preview で受ける -->
+        </Grid>
+
+        <!-- 2: 本体 -->
+        <Grid x:Name="BodyGrid" Grid.Row="2" SizeChanged="BodyGrid_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TreeColumn" Width="260" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="PreviewColumn" Width="0" />
+            </Grid.ColumnDefinitions>
+            <!-- 下の段はプレビューを下に置くときだけ使う（MainWindow.PreviewPosition.cs） -->
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition x:Name="PreviewRow" Height="0" />
+            </Grid.RowDefinitions>
+
+            <!-- フォルダツリー -->
+            <TreeView x:Name="FolderTree" Grid.Column="0" Grid.RowSpan="2" SelectionMode="Single" CanDragItems="False" CanReorderItems="False"
+                      AllowDrop="True"
+                      Expanding="FolderTree_Expanding" Collapsed="FolderTree_Collapsed" SelectionChanged="FolderTree_SelectionChanged" ItemInvoked="FolderTree_ItemInvoked">
+                <TreeView.Resources>
+                    <!-- 行の高さは中身（AppFont.TreeRowHeight）で決める -->
+                    <x:Double x:Key="TreeViewItemMinHeight">0</x:Double>
+                    <x:Double x:Key="TreeViewItemContentHeight">0</x:Double>
+                </TreeView.Resources>
+                <!-- 行の右の余白でもドロップを受けられるように、項目の中身を横いっぱいにする -->
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="TreeViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Height="{Binding Source={StaticResource AppFont}, Path=TreeContentHeight}"
+                                    Background="Transparent" AllowDrop="True" DragOver="FolderTree_DragOver" Drop="FolderTree_Drop">
+                            <Grid Width="16" Height="16" VerticalAlignment="Center" Opacity="{Binding Content.IconOpacity}">
+                                <FontIcon Glyph="{Binding Content.Glyph}" FontSize="16" Visibility="{Binding Content.GlyphVisibility}" />
+                                <PathIcon Data="M3,1 H13 V15 L8,11 L3,15 Z" Visibility="{Binding Content.BookmarkVisibility}" />
+                                <Image Source="{Binding Content.Icon}" Width="16" Height="16" />
+                            </Grid>
+                            <TextBlock Text="{Binding Content.Name}" Visibility="{Binding Content.TextVisibility}" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" VerticalAlignment="Center" />
+                            <TextBox x:Name="TreeEdit" Visibility="{Binding Content.EditVisibility}" MinWidth="120" MinHeight="0" Height="{Binding Source={StaticResource AppFont}, Path=TreeEditHeight}"
+                                     Padding="4,0,4,0" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                                     FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <!-- ツリーと一覧の境界線（ドラッグでツリーの幅を変更） -->
+            <local:ColumnResizer Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Stretch" Dragged="TreeResizer_Dragged" />
+
+            <!-- 「PC」ビュー（ドライブのタイル表示。パスが PC のときだけ、ファイル一覧の代わりに出す） -->
+            <ScrollViewer x:Name="PcView" Grid.Column="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel Padding="12,8,12,12" Spacing="4">
+                    <TextBlock Text="デバイスとドライブ" FontWeight="SemiBold" Margin="4,0,0,0" />
+                    <GridView x:Name="PcDrives" SelectionMode="Single" IsDoubleTapEnabled="True"
+                              DoubleTapped="PcDrives_DoubleTapped" RightTapped="PcDrives_RightTapped">
+                        <GridView.ItemTemplate>
+                            <DataTemplate x:DataType="local:DriveEntry">
+                                <Grid Width="{Binding Source={StaticResource AppFont}, Path=PcTileWidth}" Height="{Binding Source={StaticResource AppFont}, Path=PcTileHeight}" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Width="48" Height="48" VerticalAlignment="Top" HorizontalAlignment="Left">
+                                        <FontIcon Glyph="&#xEDA2;" FontSize="40" Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" />
+                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="48" Height="48" />
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Top">
+                                        <TextBlock Text="{x:Bind Name}" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Name}" />
+                                        <!-- 容量バー（使用率の分だけ塗る。空きが1割未満は赤） -->
+                                        <Grid Height="14" Background="{ThemeResource ControlStrongFillColorDisabledBrush}"
+                                              Visibility="{x:Bind HasBarVisibility}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{x:Bind UsedLength}" />
+                                                <ColumnDefinition Width="{x:Bind FreeLength}" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Visibility="{x:Bind BarVisibility}" />
+                                            <Border Background="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind CriticalBarVisibility}" />
+                                        </Grid>
+                                        <TextBlock Text="{x:Bind FreeText}" Opacity="0.7" FontSize="{Binding Source={StaticResource AppFont}, Path=SmallSize}" Visibility="{x:Bind FreeTextVisibility}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+                    <TextBlock x:Name="PcNetworkHeader" Text="ネットワークの場所" FontWeight="SemiBold" Margin="4,12,0,0" Visibility="Collapsed" />
+                    <GridView x:Name="PcNetwork" SelectionMode="Single" IsDoubleTapEnabled="True" Visibility="Collapsed"
+                              DoubleTapped="PcDrives_DoubleTapped" RightTapped="PcDrives_RightTapped" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ファイル一覧 -->
+            <Grid x:Name="FileListHost" Grid.Column="2">
+                <Grid.Resources>
+                    <!-- ビューアモード（アイコン表示）: 一覧のテンプレート・並べ方・項目の枠を、これらに差し替える（MainWindow.Viewer.cs） -->
+                    <ItemsPanelTemplate x:Key="TilePanel">
+                        <ItemsWrapGrid Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                    <Style x:Key="TileContainerStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="Padding" Value="4" />
+                        <Setter Property="Margin" Value="2" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="VerticalContentAlignment" Value="Top" />
+                    </Style>
+                    <!-- 「アイコン: 中」: 縦1列。左にアイコン（サムネイル）、右に名前と、その下に更新日時・種類・サイズを薄く並べる（一覧の幅を狭くして、プレビューを広く取るため） -->
+                    <Style x:Key="RowContainerStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="Padding" Value="8,4,8,4" />
+                        <Setter Property="MinHeight" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                    <DataTemplate x:Key="RowTemplate" x:DataType="local:FileEntry">
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Width="128" Height="128" VerticalAlignment="Center" Opacity="{x:Bind IconOpacity, Mode=OneWay}">
+                                <Grid Background="#000000" CornerRadius="3" BorderBrush="#606060" BorderThickness="1" Visibility="{x:Bind FilmVisibility}">
+                                    <Line X1="4" Y1="4" X2="128" Y2="4" VerticalAlignment="Top" Height="8" Margin="0,4,0,4"
+                                          Stroke="#C8C8C8" StrokeThickness="8" StrokeDashArray="0.75 0.75" />
+                                    <Line X1="4" Y1="4" X2="128" Y2="4" VerticalAlignment="Bottom" Height="8" Margin="0,4,0,4"
+                                          Stroke="#C8C8C8" StrokeThickness="8" StrokeDashArray="0.75 0.75" />
+                                </Grid>
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="56" Visibility="{x:Bind TileGlyphVisibility, Mode=OneWay}" />
+                                <Image Source="{x:Bind TileImage, Mode=OneWay}" Stretch="Uniform" Margin="{x:Bind FilmImageMargin}" />
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock x:Name="NameText" Text="{x:Bind Name}" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}"
+                                           TextWrapping="Wrap" ToolTipService.ToolTip="{x:Bind Name}" Visibility="{x:Bind NameVisibility, Mode=OneWay}" />
+                                <TextBox x:Name="NameEdit" MinHeight="0" Height="24" Padding="4,0,4,0" VerticalContentAlignment="Center"
+                                         Visibility="{x:Bind EditVisibility, Mode=OneWay}" />
+                                <TextBlock Text="{x:Bind MetaText, Mode=OneWay}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+                                <TextBlock x:Name="LocationText" Text="{x:Bind Location}" FontSize="12" Opacity="0.55" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"
+                                           Visibility="{x:Bind LocationVisibility}" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                    <DataTemplate x:Key="TileTemplate" x:DataType="local:FileEntry">
+                        <StackPanel Width="{Binding Source={StaticResource ViewerMetrics}, Path=TileWidth}" Spacing="4">
+                            <Grid Height="{Binding Source={StaticResource ViewerMetrics}, Path=ImageSize}" Opacity="{x:Bind IconOpacity, Mode=OneWay}">
+                                <Grid Background="#000000" CornerRadius="3" BorderBrush="#606060" BorderThickness="1" Visibility="{x:Bind FilmVisibility}">
+                                    <Line X1="4" Y1="4" X2="{Binding Source={StaticResource ViewerMetrics}, Path=TileWidth}" Y2="4" VerticalAlignment="Top" Height="8" Margin="0,4,0,4"
+                                          Stroke="#C8C8C8" StrokeThickness="8" StrokeDashArray="0.75 0.75" />
+                                    <Line X1="4" Y1="4" X2="{Binding Source={StaticResource ViewerMetrics}, Path=TileWidth}" Y2="4" VerticalAlignment="Bottom" Height="8" Margin="0,4,0,4"
+                                          Stroke="#C8C8C8" StrokeThickness="8" StrokeDashArray="0.75 0.75" />
+                                </Grid>
+                                <FontIcon Glyph="{x:Bind Glyph}" FontSize="56" Visibility="{x:Bind TileGlyphVisibility, Mode=OneWay}" />
+                                <Image Source="{x:Bind TileImage, Mode=OneWay}" Stretch="Uniform" Margin="{x:Bind FilmImageMargin}" />
+                            </Grid>
+                            <TextBlock x:Name="NameText" Text="{x:Bind Name}" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}"
+                                       TextWrapping="Wrap" TextAlignment="Center"
+                                       ToolTipService.ToolTip="{x:Bind Name}" Visibility="{x:Bind NameVisibility, Mode=OneWay}" />
+                            <TextBox x:Name="NameEdit" MinHeight="0" Height="24" Padding="4,0,4,0" VerticalContentAlignment="Center"
+                                     Visibility="{x:Bind EditVisibility, Mode=OneWay}" />
+                            <TextBlock Text="{x:Bind TileMetaText, Mode=OneWay}" FontSize="12" Opacity="0.6" TextWrapping="Wrap" TextAlignment="Center" />
+                            <!-- 検索結果・ブックマークの場所（詳細表示と同じ名前なので、ダブルクリック・中クリックでその場所を開ける） -->
+                            <TextBlock x:Name="LocationText" Text="{x:Bind Location}" FontSize="12" Opacity="0.55" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                       Visibility="{x:Bind LocationVisibility}" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <!-- 列ヘッダー（右端のつまみで列幅を変更） -->
+                <Grid x:Name="ListHeader" Grid.Row="0" Padding="12,0,12,8" ColumnSpacing="8" Background="Transparent"> <!-- 透明でも当たり判定を持たせる（列の無い所も右クリックできるように） -->
+                    <Grid.ColumnDefinitions>
+                        <!-- 幅は ApplyHeaderWidths（コード）で ColumnLayout に合わせる -->
+                        <ColumnDefinition x:Name="HeaderNameCol" Width="320" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Grid.Column="0" Background="Transparent" Tapped="HeaderName_Tapped">
+                        <TextBlock x:Name="HeaderNameText" Text="名前" Opacity="0.7" Margin="24,6,0,6" />
+                        <!-- 並べ替えの印（エクスプローラーと同じく、列の上端の中央の小さな山形） -->
+                        <FontIcon x:Name="HeaderNameMark" FontSize="8" Opacity="0.7" Margin="0,2,0,0" IsHitTestVisible="False"
+                                  HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
+                        <local:ColumnResizer Dragged="NameResizer_Dragged" />
+                    </Grid>
+                    <!-- 名前以外の列の見出し（表示する列ごとに MainWindow.ColumnOrder.cs が作る） -->
+                    <Grid x:Name="HeaderCells" Grid.Column="1" ColumnSpacing="8" />
+                </Grid>
+                <ListView x:Name="FileList" Grid.Row="1" SelectionMode="Extended"
+                          Background="Transparent" CanDragItems="True" AllowDrop="True"
+                          DragItemsStarting="FileList_DragItemsStarting" DragItemsCompleted="FileList_DragItemsCompleted"
+                          DragOver="FileList_DragOver" Drop="FileList_Drop"
+                          IsDoubleTapEnabled="True" DoubleTapped="FileList_DoubleTapped"
+                          Tapped="FileList_Tapped" KeyDown="FileList_KeyDown"
+                          SelectionChanged="FileList_SelectionChanged">
+                    <!-- 選択行の背景: 既定（白6%）だと薄すぎるので、エクスプローラーに近い濃さにする -->
+                    <ListView.Resources>
+                        <ResourceDictionary>
+                            <ResourceDictionary.ThemeDictionaries>
+                                <ResourceDictionary x:Key="Default">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#28FFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#30FFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24FFFFFF" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedDisabled" Color="#28FFFFFF" />
+                                </ResourceDictionary>
+                                <ResourceDictionary x:Key="Light">
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#28000000" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#30000000" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#24000000" />
+                                    <SolidColorBrush x:Key="ListViewItemBackgroundSelectedDisabled" Color="#28000000" />
+                                </ResourceDictionary>
+                            </ResourceDictionary.ThemeDictionaries>
+                        </ResourceDictionary>
+                    </ListView.Resources>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                            <!-- 行は列の右端まで（中身の幅）。右の空きは行ではないので、クリックしても選択しない -->
+                            <Setter Property="HorizontalAlignment" Value="Left" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="MinHeight" Value="0" /> <!-- 行の高さは中身（AppFont.RowHeight）で決める -->
+                            <Setter Property="Padding" Value="12,0,12,0" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:FileEntry">
+                            <Grid ColumnSpacing="8" MinHeight="{Binding Source={StaticResource AppFont}, Path=RowHeight}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{x:Bind local:ColumnLayout.Instance.NameWidth, Mode=OneWay}" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
+                                    <Grid Width="16" Height="16" VerticalAlignment="Center" Opacity="{x:Bind IconOpacity, Mode=OneWay}">
+                                        <!-- 本物のアイコンが取れるまでの仮表示 -->
+                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="16" Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" />
+                                        <Image Source="{x:Bind Icon, Mode=OneWay}" Width="16" Height="16" />
+                                    </Grid>
+                                    <TextBlock x:Name="NameText" Text="{x:Bind Name}" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               Visibility="{x:Bind NameVisibility, Mode=OneWay}" />
+                                    <!-- 検索結果では、見つかった場所（検索したフォルダーからの相対パス）を薄く添える -->
+                                    <TextBlock x:Name="LocationText" Text="{x:Bind Location}" Opacity="0.55" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               Visibility="{x:Bind LocationVisibility}" ToolTipService.ToolTip="{x:Bind FullPath}" />
+                                </StackPanel>
+                                <!-- 名前の編集欄。名前の列が狭くても隣の列の下に潜らないよう、行の幅いっぱいを使って手前に重ねる（下の文字が透けないよう背景を敷く）。左の24はアイコンと間隔 -->
+                                <Border Grid.ColumnSpan="2" Canvas.ZIndex="1" Margin="24,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="4"
+                                        Background="{ThemeResource AppBackgroundBrush}" Visibility="{x:Bind EditVisibility, Mode=OneWay}">
+                                    <TextBox x:Name="NameEdit" MinHeight="0" Height="{Binding Source={StaticResource AppFont}, Path=EditHeight}" MinWidth="160" FontSize="{Binding Source={StaticResource AppFont}, Path=Size}" Padding="4,0,4,0" VerticalContentAlignment="Center"
+                                             Visibility="{x:Bind EditVisibility, Mode=OneWay}" />
+                                </Border>
+                                <!-- 名前以外の列（表示する列ごとのセル。RowCells.cs） -->
+                                <local:RowCells Grid.Column="1" Entry="{x:Bind}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <!-- 範囲選択の矩形（マウスの邪魔をしない） -->
+                <Canvas Grid.Row="1" IsHitTestVisible="False">
+                    <Rectangle x:Name="BandRect" Visibility="Collapsed"
+                               Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.3"
+                               Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1" />
+                </Canvas>
+            </Grid>
+
+            <!-- プレビューペイン（画像・動画のみ）。左端の境界線をドラッグで幅を変更 -->
+            <Border x:Name="PreviewPane" Grid.Column="3" Visibility="Collapsed"
+                    Background="Transparent" AllowDrop="True" DragOver="PreviewPane_DragOver" Drop="PreviewPane_Drop"
+                    BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0">
+                <Grid Padding="8" SizeChanged="PreviewHost_SizeChanged">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- 画像: ホイールで拡大縮小、拡大中はドラッグで移動、クリックで前／次（左半分＝前、右半分＝次） -->
+                    <!-- 画像の周りの空きでも効くよう、受け口はビューア全体（透明な CursorGrid）。ポインター処理は MainWindow.Preview.cs の InitPreviewPointer -->
+                    <local:CursorGrid x:Name="PreviewCursorHost" Background="Transparent" Visibility="Collapsed">
+                        <ScrollViewer x:Name="PreviewScroll"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollMode="Auto" VerticalScrollMode="Auto" ZoomMode="Disabled"
+                                      SizeChanged="PreviewScroll_SizeChanged">
+                            <!-- 回転・反転は Image の変形で行い、外側の PreviewImageBox（回転後の大きさ）でスクロールの範囲を決める -->
+                            <Canvas x:Name="PreviewImageBox" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Image x:Name="PreviewImage" Stretch="Fill"
+                                       RenderTransformOrigin="0.5,0.5" ImageOpened="PreviewImage_ImageOpened">
+                                    <Image.RenderTransform>
+                                        <CompositeTransform x:Name="PreviewImageTransform" />
+                                    </Image.RenderTransform>
+                                </Image>
+                            </Canvas>
+                        </ScrollViewer>
+                    </local:CursorGrid>
+                    <!-- 動画も画像と同じく、クリックで前／次（＜＞カーソル）。カーソルを変えるため CursorGrid で包む。表示／非表示は PreviewVideo に連動（InitVideoPointer） -->
+                    <local:CursorGrid x:Name="VideoCursorHost" Background="Transparent" Visibility="Collapsed">
+                        <MediaPlayerElement x:Name="PreviewVideo" AreTransportControlsEnabled="True" Stretch="Fill"
+                                            HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Visibility="Collapsed"
+                                            SizeChanged="PreviewVideo_SizeChanged" />
+                        <!-- 再生中にマウスが止まったときだけ表示する透明な盾。マウスの直下の要素を盾に固定し、透明カーソルを設定する（操作バーの出入りで下の要素が入れ替わると、WinUI が矢印に戻してしまうため） -->
+                        <local:CursorGrid x:Name="VideoCursorShield" Background="Transparent" Visibility="Collapsed" />
+                    </local:CursorGrid>
+                    <TextBlock x:Name="PreviewMessage" Text="画像・動画を選ぶとここに表示します" TextWrapping="Wrap"
+                               TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <!-- 操作パネル: 画像の上に重ねる（透過率50%の黒）。マウスが動いている間とパネル上にある間だけ出す（InitPreviewBar）。動画では操作バーと重ならないよう上に出す -->
+                    <StackPanel x:Name="PreviewBar" Grid.Row="0" Orientation="Vertical" Spacing="6" Margin="0,0,0,12" Padding="8,6"
+                                HorizontalAlignment="Center" VerticalAlignment="Bottom" Visibility="Collapsed"
+                                Background="#80000000" CornerRadius="8" RequestedTheme="Dark" Opacity="0" IsHitTestVisible="False">
+                        <StackPanel.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.2" />
+                        </StackPanel.OpacityTransition>
+                        <!-- パネルの背景は半透明だが、ボタンは透かさない（既定の半透明のままだと沈んで見づらい） -->
+                        <StackPanel.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.ThemeDictionaries>
+                                    <ResourceDictionary x:Key="Default">
+                                        <SolidColorBrush x:Key="ButtonBackground" Color="#FF3C3C3C" />
+                                        <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FF505050" />
+                                        <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#FF2C2C2C" />
+                                        <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FF2A2A2A" />
+                                        <SolidColorBrush x:Key="ButtonForeground" Color="#FFFFFFFF" />
+                                        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FFFFFFFF" />
+                                        <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#FFE0E0E0" />
+                                        <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#FF707070" />
+                                        <SolidColorBrush x:Key="ButtonBorderBrush" Color="#FF5A5A5A" />
+                                        <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#FF6A6A6A" />
+                                        <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#FF4A4A4A" />
+                                        <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#FF3A3A3A" />
+                                    </ResourceDictionary>
+                                </ResourceDictionary.ThemeDictionaries>
+                            </ResourceDictionary>
+                        </StackPanel.Resources>
+                        <!-- ファイル名（常時表示はせず、パネルの中に入れる。長いときは省略） -->
+                        <TextBlock x:Name="PreviewCaption" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <!-- ボタンの3行は、ペインが狭くて入りきらないときだけ、まとめて縮める（切れないように） -->
+                        <Viewbox StretchDirection="DownOnly">
+                            <StackPanel Spacing="6">
+                                <!-- 動画のシーク（秒数・キーは設定画面で変更。文言は ApplySeekLabels が合わせる） -->
+                                <StackPanel x:Name="PreviewSeekRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Visibility="Collapsed">
+                                    <Button x:Name="PreviewFrameBackButton" Click="PreviewFrameBack_Click" Padding="10,4" Content="&#xE76B;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="1コマ戻る（,）" />
+                                    <Button x:Name="PreviewSeekBackButton" Click="PreviewSeekBack_Click" Padding="12,4" Content="&lt;&lt; 10秒" ToolTipService.ToolTip="10秒戻る（PageUp）" />
+                                    <Button x:Name="PreviewPlayButton" Click="PreviewPlay_Click" Padding="14,4" Content="&#xE769;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="再生／一時停止（Space）" />
+                                    <Button x:Name="PreviewSeekForwardButton" Click="PreviewSeekForward_Click" Padding="12,4" Content="10秒 &gt;&gt;" ToolTipService.ToolTip="10秒進む（PageDown）" />
+                                    <Button x:Name="PreviewFrameForwardButton" Click="PreviewFrameForward_Click" Padding="10,4" Content="&#xE76C;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="1コマ進む（.）" />
+                                    <Button x:Name="PreviewRepeatButton" Click="PreviewRepeat_Click" Padding="10,4" Content="&#xE8EE;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="リピート" />
+                                </StackPanel>
+                                <!-- 中・大のシーク（秒数・キーは設定画面で変更） -->
+                                <StackPanel x:Name="PreviewSeekRow2" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Visibility="Collapsed">
+                                    <Button x:Name="PreviewSeekBackLargeButton" Click="PreviewSeekBackLarge_Click" Padding="8,4" Content="&lt;&lt; 60秒" />
+                                    <Button x:Name="PreviewSeekBackMidButton" Click="PreviewSeekBackMid_Click" Padding="8,4" Content="&lt;&lt; 30秒" />
+                                    <Button x:Name="PreviewSeekForwardMidButton" Click="PreviewSeekForwardMid_Click" Padding="8,4" Content="30秒 &gt;&gt;" />
+                                    <Button x:Name="PreviewSeekForwardLargeButton" Click="PreviewSeekForwardLarge_Click" Padding="8,4" Content="60秒 &gt;&gt;" />
+                                    <Button x:Name="PreviewSaveFrameButton" Click="PreviewSaveFrame_Click" Padding="8,4" Content="&#xE722;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="今のフレームを画像で保存" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+                                    <Button x:Name="PreviewPrevButton" Click="PreviewPrev_Click" Padding="8,4" Content="&#xE76B;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="前の画像・動画" />
+                                    <Button x:Name="PreviewNextButton" Click="PreviewNext_Click" Padding="8,4" Content="&#xE76C;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="次の画像・動画" />
+                                    <Button x:Name="PreviewBookmarkButton" Click="PreviewBookmark_Click" Padding="8,4" Visibility="Collapsed" ToolTipService.ToolTip="ブックマーク（Ctrl+D）。続きから再生できます" />
+                                    <StackPanel x:Name="PreviewZoomBar" Orientation="Horizontal" Spacing="4">
+                                        <Button Click="PreviewFit_Click" Padding="8,4" Content="全体" ToolTipService.ToolTip="ペインに合わせて全体を表示" />
+                                        <Button Click="PreviewActual_Click" Padding="8,4" Content="等倍" ToolTipService.ToolTip="実際のピクセルサイズ（100%）で表示" />
+                                        <Button Click="PreviewZoomOut_Click" Padding="8,4" Content="&#xE738;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="縮小" />
+                                        <Button Click="PreviewZoomIn_Click" Padding="8,4" Content="&#xE710;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="拡大" />
+                                        <Button x:Name="PreviewRotateButton" Padding="8,4" Content="&#xE7AD;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="回転・反転">
+                                            <Button.Flyout>
+                                                <MenuFlyout x:Name="RotateMenu" Opening="RotateMenu_Opening">
+                                                    <MenuFlyoutItem Text="時計回りに90度" Tag="cw" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem Text="反時計回りに90度" Tag="ccw" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem Text="180度回転" Tag="180" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem Text="左右反転" Tag="flipH" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem Text="上下反転" Tag="flipV" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem Text="元に戻す" Tag="reset" Click="RotateItem_Click" />
+                                                    <MenuFlyoutSeparator />
+                                                    <MenuFlyoutItem x:Name="RotateSaveAsItem" Text="名前を付けて保存…" Tag="saveas" Click="RotateItem_Click" />
+                                                    <MenuFlyoutItem x:Name="RotateOverwriteItem" Text="上書き保存…" Tag="overwrite" Click="RotateItem_Click" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
+                                        <TextBlock x:Name="PreviewZoomText" VerticalAlignment="Center" MinWidth="44" TextAlignment="Right"
+                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Viewbox>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <!-- つまみはプレビュー側に置く（一覧側に重ねると、一覧の縦スクロールバーがつかめない） -->
+            <local:ColumnResizer x:Name="PreviewSideResizer" Grid.Column="3" Grid.RowSpan="2" HorizontalAlignment="Left" LineAlignment="Left" Dragged="PreviewResizer_Dragged" DoubleClicked="PreviewResizer_DoubleClicked" Visibility="Collapsed" />
+            <local:ColumnResizer x:Name="PreviewBottomResizer" Grid.Column="2" Grid.Row="1" IsRowResizer="True" Dragged="PreviewBottomResizer_Dragged" DoubleClicked="PreviewBottomResizer_DoubleClicked" Visibility="Collapsed" />
+        </Grid>
+
+        <!-- 3: 作業グループタブ（ステータスバーの上） -->
+        <!-- 下端に置くので、タブの形（上が丸く足が下に広がる）を上下反転する。中の文字・アイコン・×は GroupTabFlip で元に戻す -->
+        <TabView x:Name="GroupTabs" Grid.Row="3" RenderTransformOrigin="0.5,0.5"
+                 TabWidthMode="SizeToContent"
+                 IsAddTabButtonVisible="True"
+                 CanReorderTabs="True"
+                 AddTabButtonClick="GroupTabs_AddTabButtonClick"
+                 TabCloseRequested="GroupTabs_TabCloseRequested"
+                 SelectionChanged="GroupTabs_SelectionChanged">
+            <TabView.RenderTransform><ScaleTransform ScaleY="-1" /></TabView.RenderTransform>
+        </TabView>
+
+        <!-- 4: ステータスバー -->
+        <Grid Grid.Row="4" Padding="12,4" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <TextBlock x:Name="StatusText" Text="0 個の項目" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="FontSizeBox" SelectedIndex="1" MinWidth="96" ToolTipService.ToolTip="文字の大きさ"
+                          SelectionChanged="FontSizeBox_SelectionChanged">
+                    <ComboBoxItem Content="文字: 小" />
+                    <ComboBoxItem Content="文字: 中" />
+                    <ComboBoxItem Content="文字: 大" />
+                </ComboBox>
+                <StackPanel x:Name="ViewerSizeBox" Orientation="Horizontal" Spacing="2" ToolTipService.ToolTip="一覧の表示形式">
+                    <ToggleButton x:Name="ViewBtn0" Tag="0" Content="&#xE80A;" FontFamily="Segoe Fluent Icons" Padding="8,5" MinWidth="0" ToolTipService.ToolTip="アイコン: 大" AutomationProperties.Name="アイコン: 大" Click="ViewBtn_Click" />
+                    <ToggleButton x:Name="ViewBtn1" Tag="1" Content="&#xE8A9;" FontFamily="Segoe Fluent Icons" Padding="8,5" MinWidth="0" ToolTipService.ToolTip="アイコン: 中" AutomationProperties.Name="アイコン: 中" Click="ViewBtn_Click" />
+                    <ToggleButton x:Name="ViewBtn2" Tag="2" Content="&#xE8FD;" FontFamily="Segoe Fluent Icons" Padding="8,5" MinWidth="0" IsChecked="True" ToolTipService.ToolTip="詳細" AutomationProperties.Name="詳細" Click="ViewBtn_Click" />
+                </StackPanel>
+                <Button x:Name="SettingsButton" Click="SettingsButton_Click" Content="&#xE713;" FontFamily="Segoe Fluent Icons" ToolTipService.ToolTip="設定（Ctrl+,）" />
+                <ToggleButton x:Name="PreviewToggle" Content="ビューア"
+                              Checked="PreviewToggle_Changed" Unchecked="PreviewToggle_Changed" />
+            </StackPanel>
+        </Grid>
+
+        <!-- ドラッグ中のドロップ先の枠（MainWindow.DropTarget.cs）。一番手前に重ね、当たり判定は持たない -->
+        <Canvas Grid.RowSpan="5" IsHitTestVisible="False">
+            <Border x:Name="DropMark" Visibility="Collapsed" CornerRadius="4" BorderThickness="2"
+                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}">
+                <Border Background="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.25" />
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>

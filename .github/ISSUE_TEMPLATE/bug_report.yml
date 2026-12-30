@@ -1,0 +1,51 @@
+name: 不具合の報告
+description: うまく動かない、落ちる、表示がおかしいなど
+title: "[不具合] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここに書いた内容は、誰でも読めます。**
+        スクリーンショットや文章に、個人のファイル名・フォルダー名・パス・メールアドレスが写らないように注意してください。
+  - type: input
+    id: version
+    attributes:
+      label: Tabridge のバージョン
+      description: 設定画面（歯車のボタン）の「情報」に表示されます。
+      placeholder: "例: 0.50.533"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows のバージョン
+      description: Windows キー + R を押して winver と入力すると表示されます。
+      placeholder: "例: Windows 11 25H2（ビルド 26200）"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 何をしたら起きたか
+      placeholder: |
+        1. ○○のフォルダーを開く
+        2. ファイルを選んで右クリック
+        3. ……
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 起きたこと
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期待した動き
+  - type: textarea
+    id: extra
+    attributes:
+      label: 補足
+      description: スクリーンショット、毎回起きるかどうかなど。
