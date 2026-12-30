@@ -330,7 +330,7 @@ public sealed partial class MainWindow
                 { del.Width = 0; del.Opacity = 0; del.IsHitTestVisible = false; }
             };
         }
-        const string SupportUrl = "https://hironsoft.booth.pm";
+        const string SupportUrl = "https://hiron68k.booth.pm";
         const string IssuesUrl = "https://github.com/hiron68k/tabridge/issues";
         const string FormUrl = "https://docs.google.com/forms/d/e/1FAIpQLSeRZERyXyUFGmFXZCIlkYOxM4vkYN90sFR1-9mZoKWLGrsvRw/viewform";
         string Show(int vk) => vk == 0 ? "（未設定）" : KeyName(vk);
@@ -424,7 +424,7 @@ public sealed partial class MainWindow
         _testStartBox = startBox;
         pages[6].Children.Add(new TextBlock { Text = "バージョン", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         pages[6].Children.Add(new TextBlock { Text = $"Tabridge Ver.{AppInfo.Version}", Opacity = 0.7, IsTextSelectionEnabled = true });
-        pages[6].Children.Add(new TextBlock { Text = "© 2026 hironsoft", Opacity = 0.7 });
+        pages[6].Children.Add(new TextBlock { Text = "© 2026 hiron68k", Opacity = 0.7 });
         pages[6].Children.Add(new TextBlock { Text = "不具合の報告", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) });
         pages[6].Children.Add(new TextBlock { Text = "次のどちらかで受け付けています。個人のファイル名やパスが写らないように注意してください。", Opacity = 0.8, TextWrapping = TextWrapping.Wrap });
         pages[6].Children.Add(new HyperlinkButton { Content = "GitHub Issues（書いた内容は誰でも読めます）", NavigateUri = new Uri(IssuesUrl), Padding = new Thickness(0) });

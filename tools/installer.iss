@@ -14,7 +14,7 @@
 AppId={{5BAF7580-CC13-4117-97CA-25E603BC0029}
 AppName=Tabridge
 AppVersion={#AppVersion}
-AppPublisher=hironsoft
+AppPublisher=hiron68k
 DefaultDirName={autopf}\Tabridge
 DefaultGroupName=Tabridge
 UninstallDisplayIcon={app}\Tabridge.exe

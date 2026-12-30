@@ -26,8 +26,8 @@
   -->
   <PropertyGroup>
     <VersionPrefix>1.00</VersionPrefix>
-    <Company>hironsoft</Company>
-    <Copyright>© 2026 hironsoft</Copyright>
+    <Company>hiron68k</Company>
+    <Copyright>© 2026 hiron68k</Copyright>
     <BuildNumberFile>$(MSBuildProjectDirectory)\build-number.txt</BuildNumberFile>
     <CurrentBuildNumber Condition="Exists('$(BuildNumberFile)')">$([System.IO.File]::ReadAllText('$(BuildNumberFile)').Trim())</CurrentBuildNumber>
     <CurrentBuildNumber Condition="'$(CurrentBuildNumber)' == ''">0</CurrentBuildNumber>

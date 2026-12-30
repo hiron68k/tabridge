@@ -116,7 +116,7 @@ Get-FileHash .\Tabridge-*-setup.exe
 
 ## 開発を応援する
 
-Tabridge は無料で使えます。応援していただける場合は、[BOOTH のショップ](https://hironsoft.booth.pm)からお願いします。
+Tabridge は無料で使えます。応援していただける場合は、[BOOTH のショップ](https://hiron68k.booth.pm)からお願いします。
 
 ## ライセンス
 
